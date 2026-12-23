@@ -83,7 +83,8 @@
       studio: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
       logout: '<path d="M9 4H4v16h5M14 8l4 4-4 4m-6-4h13"/>',
       user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
-      calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-14 4h2m4 0h2m-8 3h2"/>'
+      calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-14 4h2m4 0h2m-8 3h2"/>',
+      hanger: '<path d="M10 6a2 2 0 1 1 2 2v2L3 16a1.1 1.1 0 0 0 .6 2h16.8a1.1 1.1 0 0 0 .6-2l-9-6" stroke-linejoin="round"/>'
     };
     return svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths[name] + '</svg>');
   }
@@ -96,6 +97,7 @@
     els.adminLogin = h('a', { class: 'header-icon', href: '#admin', 'aria-label': 'Admin login', title: 'Admin login' }, headerIcon('user'));
     els.wishlist = h('a', { class: 'header-icon', href: '#wishlist', 'aria-label': 'Wishlist', title: 'Wishlist' }, headerIcon('heart'));
     els.calendar = h('a', { class: 'header-icon', href: '#diary', 'aria-label': 'Diary calendar', title: 'Diary calendar', hidden: true }, headerIcon('calendar'));
+    els.outfits = h('a', { class: 'header-icon header-ootd', href: '#ootd', 'aria-label': 'Outfit of the Day', title: 'Outfit of the Day', hidden: true }, headerIcon('hanger'));
     els.manage = h('button', { class: 'header-icon', type: 'button', hidden: true, 'aria-label': 'Manage store', title: 'Manage store', onclick: function () { ui.tab = 'items'; location.hash = route && route.name === 'admin' ? 'home' : 'admin'; } }, headerIcon('studio'));
     els.logout = h('button', { class: 'header-icon', type: 'button', hidden: true, 'aria-label': 'Log out', title: 'Log out', onclick: function () {
       els.logout.disabled = true;
@@ -119,13 +121,12 @@
     });
     var masthead = h('header', { class: 'masthead' },
       h('a', { class: 'wordmark', href: '#home', 'aria-label': 'Aakriti’s Wardrobe — home' }, h('img', { class: 'site-logo', src: '/logo.png', alt: '' }), h('span', { text: 'Aakriti’s Wardrobe' })),
-      h('div', { class: 'head-tools' }, h('div', { class: 'search' }, svgEl('<svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>'), els.search), els.adminLogin, els.wishlist, els.calendar, els.manage, els.logout));
+      h('div', { class: 'head-tools' }, h('div', { class: 'search' }, svgEl('<svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>'), els.search), els.adminLogin, els.wishlist, els.calendar, els.outfits, els.manage, els.logout));
     els.navList = h('ul');
     els.nav = h('nav', { class: 'catnav', 'aria-label': 'Categories' }, els.navList);
     els.main = h('main');
-    els.foot = h('footer', { class: 'foot' });
     els.editor = h('dialog', { id: 'editor', class: 'product-editor', 'aria-label': 'Item editor' });
-    app.appendChild(h('div', { class: 'wrap' }, masthead, els.nav, els.main, els.foot));
+    app.appendChild(h('div', { class: 'wrap' }, masthead, els.nav, els.main));
     app.appendChild(els.editor);
     app.appendChild(els.toast);
     document.addEventListener('click', function (ev) {
@@ -197,17 +198,16 @@
     }
   }
 
-  function renderFoot() {
-    clear(els.foot);
-    els.foot.appendChild(h('span', null, '© ' + new Date().getFullYear() + ' Aakriti’s Wardrobe'));
-  }
-
   /* ---------- routing ---------- */
   function parseRoute() {
     var t = (location.hash || '').replace(/^#/, '');
     if (t.indexOf('p-') === 0) { var productParts = t.slice(2).split('?'); return { name: 'item', id: productParts[0], colour: new URLSearchParams(productParts[1] || '').get('colour') || '', token: t }; }
     if (t.indexOf('c-') === 0) { var parts = t.slice(2).split('?'); return { name: 'cat', id: parts[0], subcat: new URLSearchParams(parts[1] || '').get('sub') || '', token: t }; }
-    if (t === 'add-item' || t === 'new' || t === 'search' || t === 'admin' || t === 'wishlist' || t === 'diary') return { name: t, token: t };
+    if (t === 'ootd' || t.indexOf('ootd?') === 0) {
+      var outfitQuery = new URLSearchParams(t.slice(5));
+      return { name: 'ootd', token: t, editOutfit: outfitQuery.has('new') || outfitQuery.has('edit'), date: outfitQuery.get('date') };
+    }
+    if (['add-item', 'new', 'search', 'admin', 'wishlist', 'diary'].indexOf(t) !== -1) return { name: t, token: t };
     return { name: 'home', token: 'home' };
   }
 
@@ -225,7 +225,7 @@
       addContext = null;
     }
     lastKey = route.token;
-    renderNav(); renderFoot();
+    renderNav();
     clear(els.main);
     curRefresh = null;
     var node;
@@ -255,12 +255,14 @@
       } else node = isAdmin ? pageAdmin() : pageLogin();
     }
     else if (route.name === 'diary') node = isAdmin ? pageDiary() : pageLogin();
+    else if (route.name === 'ootd') node = isAdmin ? pageOutfits() : pageLogin();
     else node = pageHome();
     els.main.appendChild(node);
     document.body.classList.toggle('on-home', route.name === 'home');
     document.body.classList.toggle('on-login', !!els.main.querySelector('.studio-login'));
     document.body.classList.toggle('on-item', route.name === 'item');
     document.body.classList.toggle('on-diary', route.name === 'diary' && isAdmin);
+    document.body.classList.toggle('on-ootd', route.name === 'ootd' && isAdmin);
     document.body.classList.toggle('on-list', ['cat', 'new', 'search'].indexOf(route.name) !== -1);
     els.adminLogin.hidden = isAdmin;
     els.manage.hidden = !isAdmin;
@@ -268,6 +270,8 @@
     els.wishlist.setAttribute('aria-current', route.name === 'wishlist' ? 'page' : 'false');
     els.calendar.hidden = !isAdmin;
     els.calendar.setAttribute('aria-current', route.name === 'diary' ? 'page' : 'false');
+    els.outfits.hidden = !isAdmin;
+    els.outfits.setAttribute('aria-current', route.name === 'ootd' ? 'page' : 'false');
     els.manage.setAttribute('aria-label', route.name === 'admin' ? 'View store' : 'Manage store');
     els.manage.title = route.name === 'admin' ? 'View store' : 'Manage store';
     els.logout.hidden = !isAdmin;
@@ -285,6 +289,7 @@
     if (route.name === 'new') return 'New arrivals · ' + base;
     if (route.name === 'wishlist') return 'Wishlist · ' + base;
     if (route.name === 'diary') return 'Diary calendar · ' + base;
+    if (route.name === 'ootd') return 'Outfit of the Day · ' + base;
     return base;
   }
 
@@ -351,16 +356,15 @@
   function pageHome() {
     var exploreHref = state.categories[0] ? '#c-' + state.categories[0].id : '#new';
     return h('section', { class: 'home-hero' },
-      h('div', { class: 'hero-atmosphere', 'aria-hidden': 'true' },
-        h('span', { class: 'silk silk-one' }), h('span', { class: 'silk silk-two' }), h('span', { class: 'silk silk-three' })),
       h('div', { class: 'home-intro' },
-        h('p', { class: 'hero-eyebrow', text: 'A PRIVATE EDIT · AAKRITI’S WARDROBE' }),
         h('h1', null, 'A little world,', h('em', { text: ' entirely mine.' })),
         h('p', { class: 'lead', text: state.settings.tagline || 'The pieces I love. The details I keep coming back to. A personal wardrobe, thoughtfully collected.' }),
-        h('a', { class: 'btn primary hero-cta', href: exploreHref }, 'Explore my wardrobe', h('span', { 'aria-hidden': 'true', text: '→' }))),
-      h('div', { class: 'hero-index' },
-        h('a', { class: 'about-aakriti', href: 'https://beingaakriti.in', target: '_blank', rel: 'noopener noreferrer' }, 'About Aakriti ', h('span', { 'aria-hidden': 'true', text: '→' })),
-        h('span', { text: 'THE PERSONAL COLLECTION / A.W.' })));
+        h('div', { class: 'home-actions' },
+          h('a', { class: 'btn primary', href: exploreHref }, 'Explore my wardrobe', h('span', { 'aria-hidden': 'true', text: '→' })),
+          h('a', { class: 'btn', href: 'https://beingaakriti.in', target: '_blank', rel: 'noopener noreferrer', text: 'About Aakriti' }))),
+      h('div', { class: 'home-portraits' },
+        h('img', { src: '/images/hero-collage-cutout.webp', width: 1100, height: 1219,
+          alt: 'Five overlapping portraits in white lace, cobalt blue, florals, an ivory saree, and navy', fetchpriority: 'high' })));
   }
 
   /* ---------- list pages ---------- */
@@ -429,6 +433,8 @@
   function actionIcon(name) {
     var paths = {
       pencil: '<path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15v5Z"/>',
+      trash: '<path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/>',
+      eye: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',
       link: '<path d="m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 1)"/>',
       previous: '<path d="m14 6-6 6 6 6"/>',
       next: '<path d="m10 6 6 6-6 6"/>'
@@ -839,9 +845,22 @@
       var c = catById(it.cat);
       var th = h('div', { class: 'thumb' });
       if (it.images.length) th.appendChild(h('img', { src: img(it.images[0]), alt: '', loading: 'lazy' })); else th.appendChild(placeholder(it, true));
-      var del = h('button', { class: 'btn sm danger', type: 'button', text: 'Delete' });
+      var deleteLabel = 'Delete ' + it.name;
+      var del = h('button', { class: 'btn sm danger', type: 'button', title: deleteLabel, 'aria-label': deleteLabel }, actionIcon('trash'));
       del.addEventListener('click', function () {
-        if (del.dataset.armed !== '1') { del.dataset.armed = '1'; del.textContent = 'Confirm delete'; setTimeout(function () { del.dataset.armed = ''; del.textContent = 'Delete'; }, 4000); return; }
+        if (del.dataset.armed !== '1') {
+          del.dataset.armed = '1';
+          del.textContent = 'Confirm delete';
+          del.setAttribute('aria-label', 'Confirm delete ' + it.name);
+          del.title = 'Confirm delete ' + it.name;
+          setTimeout(function () {
+            del.dataset.armed = '';
+            del.replaceChildren(actionIcon('trash'));
+            del.setAttribute('aria-label', deleteLabel);
+            del.title = deleteLabel;
+          }, 4000);
+          return;
+        }
         del.disabled = true;
         api('DELETE', '/api/items/' + encodeURIComponent(it.id)).then(function () { toast('Deleted “' + it.name + '”'); return reload(); })
           .catch(function (e) { del.disabled = false; toast(e.message, true); });
@@ -849,8 +868,8 @@
       rows.appendChild(h('div', { class: 'row' }, th,
         h('div', { class: 'info' }, h('b', { text: it.name }), h('span', { text: [c ? c.name : 'Uncategorised', it.images.length + (it.images.length === 1 ? ' photo' : ' photos')].join(' · ') })),
         h('div', { class: 'acts' },
-          h('a', { class: 'btn sm', href: '#p-' + it.id, text: 'View' }),
-          h('button', { class: 'btn sm', type: 'button', text: 'Edit', onclick: function () { openEditor(it); } }), del)));
+          h('a', { class: 'btn sm', href: '#p-' + it.id, title: 'View ' + it.name, 'aria-label': 'View ' + it.name }, actionIcon('eye')),
+          h('button', { class: 'btn sm', type: 'button', title: 'Edit ' + it.name, 'aria-label': 'Edit ' + it.name, onclick: function () { openEditor(it); } }, actionIcon('pencil')), del)));
     });
     a.appendChild(rows);
   }
@@ -955,6 +974,7 @@
     var activeColour = colourDrafts[0];
     var photosList = activeColour.photos;
     var busy = 0, saving = false, closed = false;
+    var savingScreen;
     var importController = new AbortController();
     clear(d);
     d.setAttribute('aria-labelledby', 'editor-title');
@@ -977,6 +997,7 @@
     function release(e) { if (e.url) URL.revokeObjectURL(e.url); }
     function dispose() {
       closed = true;
+      removeSavingScreen();
       importController.abort();
       colourDrafts.forEach(function (colour) { colour.photos.forEach(release); });
     }
@@ -992,6 +1013,39 @@
     function setSaving(value) {
       saving = value;
       Array.prototype.forEach.call(d.querySelectorAll('button, input, select'), function (control) { control.disabled = value; });
+    }
+
+    function showSavingScreen() {
+      savingScreen = h('dialog', { class: 'product-saving-screen', 'aria-label': 'Saving product', oncancel: function (event) { event.preventDefault(); } },
+        h('div', { class: 'product-saving-spinner', 'aria-hidden': 'true' }),
+        h('p', { role: 'status', text: 'Saving product…' }));
+      document.body.appendChild(savingScreen);
+      savingScreen.showModal();
+    }
+
+    function removeSavingScreen() {
+      if (!savingScreen) return;
+      savingScreen.close();
+      savingScreen.remove();
+      savingScreen = null;
+    }
+
+    function openSavedProduct(id) {
+      return reload().then(function () {
+        if (closed) return;
+        if (!itemById(id)) throw new Error('The catalogue has not refreshed yet.');
+        location.hash = 'p-' + id;
+      }).catch(function () {
+        if (closed) return;
+        savingScreen.replaceChildren(h('p', { role: 'alert', text: 'Product saved. The catalogue could not reload.' }),
+          h('div', { class: 'product-saving-actions' },
+            h('button', { class: 'btn', type: 'button', text: 'Back to wardrobe', onclick: function () { location.hash = 'home'; } }),
+            h('button', { class: 'btn primary', type: 'button', text: 'Retry loading product', onclick: function () {
+              removeSavingScreen();
+              showSavingScreen();
+              openSavedProduct(id);
+            } })));
+      });
     }
 
     function drawPhotos() {
@@ -1238,6 +1292,7 @@
       if (hasColours) fd.append('colours', JSON.stringify(submittedColours));
       fd.append('order', JSON.stringify(order));
       setSaving(true); saveBtn.textContent = 'Saving…';
+      if (!isEdit) showSavingScreen();
       var req = isEdit ? api('PUT', '/api/items/' + encodeURIComponent(draft.id), fd) : api('POST', '/api/items', fd);
       req.then(function (res) {
         toast(isEdit ? 'Saved “' + nm + '”' : 'Added “' + nm + '”');
@@ -1250,9 +1305,9 @@
           if (wishlist.entries) wishlist.entries = wishlist.entries.filter(function (entry) { return entry.id !== imported.wishlistId; });
           if (wishlistDraft.id === imported.wishlistId) wishlistDraft = { id: '', title: '', url: '', saving: false, error: '' };
         }
-        if (!isEdit && !closed) location.hash = returnTo === 'admin' && !(imported && imported.importSession) ? 'admin' : 'p-' + res.id;
+        if (!isEdit && !closed) return openSavedProduct(res.id);
         return reload().catch(function () { toast('Saved. Refresh the page to reload the wardrobe.', true); });
-      }).catch(function (e) { setSaving(false); saveBtn.textContent = isEdit ? 'Save changes' : 'Add to catalogue'; err.textContent = e.message; });
+      }).catch(function (e) { removeSavingScreen(); setSaving(false); saveBtn.textContent = isEdit ? 'Save changes' : 'Add to catalogue'; err.textContent = e.message; });
     } });
 
     if (isEdit) d.appendChild(h('button', { class: 'dlg-close', type: 'button', 'aria-label': 'Close product editor', onclick: closeEditor, text: '×' }));
@@ -1283,6 +1338,252 @@
   var diaryState = { year: Number(DiaryCalendar.todayISO().slice(0, 4)), month: Number(DiaryCalendar.todayISO().slice(5, 7)) - 1, view: 'month', cache: {}, loading: {}, errors: {} };
   var diaryMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var diaryLabels = { not_written: 'Not written', in_progress: 'In progress', written: 'Written' };
+  function pageOutfits() {
+    var editor = route.editOutfit;
+    var requestedDate = route.date;
+    var viewing = !editor && !!requestedDate;
+    var content = h('div');
+    var heading = h('h1', { text: editor ? 'Plan an outfit' : 'Outfit of the Day' });
+    var toolbar = h('header', { class: 'ootd-toolbar' }, heading);
+    if (!editor && !viewing) toolbar.appendChild(h('a', { class: 'btn primary', href: '#ootd?new', text: 'Add new outfit' }));
+    var page = h('section', { class: 'ootd-page' }, toolbar, content);
+
+    function photo(piece) {
+      var fallback = h('span', { class: 'ootd-no-photo', text: 'Photo unavailable', hidden: !!piece.image });
+      return h('div', { class: 'ootd-photo' }, piece.image && h('img', {
+        src: img(piece.image), alt: '', loading: 'lazy', onerror: function (event) {
+          event.currentTarget.hidden = true;
+          fallback.hidden = false;
+        }
+      }), fallback);
+    }
+
+    function loadOutfits() {
+      content.replaceChildren(h('p', { role: 'status', text: 'Loading outfits…' }));
+      api('GET', '/api/outfits').then(editor ? showEditor : viewing ? showOutfit : showGallery).catch(function (error) {
+        content.replaceChildren(h('p', { role: 'alert', text: error.message }),
+          h('button', { class: 'btn', type: 'button', text: 'Try again', onclick: loadOutfits }));
+      });
+    }
+
+    function showGallery(data) {
+      if (!data.outfits.length) {
+        content.replaceChildren(h('p', { class: 'ootd-panel ootd-empty', text: 'No outfits saved yet.' }));
+        return;
+      }
+      content.replaceChildren(h('ul', { class: 'ootd-gallery' }, data.outfits.map(function (outfit) {
+        return h('li', null, h('a', { class: 'ootd-panel ootd-gallery-card', href: '#ootd?date=' + encodeURIComponent(outfit.date) },
+          outfitDate(outfit.date),
+          h('h2', { text: outfit.title }),
+          outfit.notes && h('p', { class: 'ootd-gallery-notes', text: outfit.notes }),
+          h('div', { class: 'ootd-gallery-photos' }, outfit.pieces.slice(0, 4).map(photo)),
+          h('span', { class: 'ootd-colour', text: outfit.pieces.length + (outfit.pieces.length === 1 ? ' piece' : ' pieces') })));
+      })));
+    }
+
+    function outfitDate(date) {
+      var formatted = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
+      return h('time', { class: 'ootd-colour', datetime: date, text: formatted });
+    }
+
+    function outfitTile(piece) {
+      return h('figure', { class: 'ootd-tile' }, photo(piece),
+        h('figcaption', null, piece.name + (piece.colourName ? ' · ' + piece.colourName : '')));
+    }
+
+    function showOutfit(data) {
+      var back = h('a', { class: 'btn', href: '#ootd', text: 'Back to outfits' });
+      var outfit = data.outfits.find(function (entry) { return entry.date === requestedDate; });
+      if (!outfit) {
+        content.replaceChildren(h('p', { class: 'ootd-panel', text: 'This outfit is no longer available.' }), back);
+        return;
+      }
+      heading.textContent = outfit.title;
+      var remove = h('button', { class: 'btn danger', type: 'button', title: 'Delete outfit', 'aria-label': 'Delete outfit',
+        onclick: function () { confirmDelete(outfit, remove); } }, actionIcon('trash'));
+      toolbar.appendChild(h('div', { class: 'ootd-toolbar-actions' }, back,
+        h('a', { class: 'btn', href: '#ootd?date=' + encodeURIComponent(outfit.date) + '&edit', title: 'Edit outfit', 'aria-label': 'Edit outfit' }, actionIcon('pencil')), remove));
+      content.replaceChildren(h('article', { class: 'ootd-panel ootd-preview ootd-view' },
+        outfitDate(outfit.date), outfit.notes && h('p', { class: 'ootd-gallery-notes', text: outfit.notes }),
+        h('div', { class: 'ootd-board' }, outfit.pieces.map(outfitTile))));
+    }
+
+    function confirmDelete(outfit, trigger) {
+      var pending = false;
+      var error = h('p', { class: 'err', role: 'alert' });
+      var cancel = h('button', { class: 'btn', type: 'button', text: 'Cancel', autofocus: true, onclick: function () { dialog.close(); } });
+      var confirm = h('button', { class: 'btn danger', type: 'button', text: 'Delete outfit', onclick: function () {
+        pending = cancel.disabled = confirm.disabled = true;
+        error.textContent = '';
+        api('DELETE', '/api/outfits/' + encodeURIComponent(outfit.date)).then(function () {
+          dialog.close();
+          location.hash = 'ootd';
+          toast('Outfit deleted.');
+        }).catch(function (failure) {
+          pending = cancel.disabled = confirm.disabled = false;
+          error.textContent = failure.message;
+          confirm.focus();
+        });
+      } });
+      var dialog = h('dialog', { class: 'ootd-delete-dialog', 'aria-labelledby': 'ootd-delete-title',
+        oncancel: function (event) { if (pending) event.preventDefault(); },
+        onclose: function () { dialog.remove(); if (trigger.isConnected) trigger.focus(); } },
+      h('h2', { id: 'ootd-delete-title', text: 'Delete this outfit?' }),
+      h('p', { text: '“' + outfit.title + '” will be removed from your saved outfits.' }),
+      error, h('div', { class: 'ootd-toolbar-actions' }, cancel, confirm));
+      page.appendChild(dialog);
+      dialog.showModal();
+    }
+
+    function showEditor(data) {
+      var saved = new Map(data.outfits.map(function (outfit) { return [outfit.date, outfit]; }));
+      var drafts = new Map();
+      var currentDate = DiaryCalendar.validDate(requestedDate) && requestedDate >= '0001-01-01' && requestedDate <= data.today
+        ? requestedDate : saved.has(data.today) ? '' : data.today;
+      var draft;
+      var date = h('input', { type: 'date', min: '0001-01-01', max: data.today, value: currentDate, required: true, onchange: function () {
+        if (date.validity.valid) showDate(date.value);
+      } });
+      var title = h('input', { required: true, maxlength: 100, placeholder: 'e.g. Weekend coffee outfit', oninput: function () { draft.title = title.value; } });
+      var notes = h('textarea', { rows: 2, maxlength: 2000, placeholder: 'Add styling or occasion notes', oninput: function () { draft.notes = notes.value; } });
+      var message = h('p', { class: 'ootd-message', role: 'status' });
+      var save = h('button', { class: 'btn primary', type: 'submit', form: 'ootd-form', text: 'Save outfit' });
+      var board = h('div', { class: 'ootd-board' });
+      var selection = h('ul', { class: 'ootd-selection' });
+      var count = h('span', { class: 'ootd-count', role: 'status' });
+      var pickerStatus = h('p', { class: 'ootd-message', role: 'status' });
+      var search = h('input', { type: 'search', placeholder: 'Name, colour or category', oninput: drawResults, onkeydown: function (event) {
+        if (event.key === 'Enter') event.preventDefault();
+        if (event.key === 'Escape') { closePicker(); browse.focus(); }
+      } });
+      var results = h('div', { class: 'ootd-results' });
+      var picker = h('div', { id: 'ootd-picker', class: 'ootd-picker', hidden: true },
+        h('label', null, 'Search wardrobe', search), results, pickerStatus);
+      var browse = h('button', { class: 'btn', type: 'button', text: 'Search wardrobe',
+        'aria-expanded': 'false', 'aria-controls': 'ootd-picker', onclick: function () {
+        if (!picker.hidden) { closePicker(); return; }
+        search.value = '';
+        pickerStatus.textContent = '';
+        drawResults();
+        picker.hidden = false;
+        browse.textContent = 'Done';
+        browse.setAttribute('aria-expanded', 'true');
+        search.focus();
+      } });
+      var form = h('form', { id: 'ootd-form', class: 'ootd-form', onsubmit: saveOutfit },
+        h('div', { class: 'ootd-side' },
+          h('section', { class: 'ootd-panel ootd-details' },
+            h('h2', { text: 'Outfit Details' }),
+            h('label', null, 'Date', date),
+            h('label', null, 'Title', title),
+            h('label', null, 'Notes (optional)', notes)),
+          h('section', { class: 'ootd-panel' }, h('h2', { text: 'Pieces' }),
+            browse, picker,
+            selection, message)),
+        h('section', { class: 'ootd-panel ootd-preview' },
+          h('div', { class: 'ootd-preview-header' }, h('h2', { text: 'Outfit Preview' }), count),
+          board));
+      var catalogue = state.items.flatMap(function (item) {
+        var category = catById(item.cat);
+        var subcategory = category && (category.subcategories || []).find(function (sub) { return sub.id === item.subcat; });
+        var colours = item.colours.length ? item.colours : [{ id: '', name: '', images: item.images }];
+        return colours.map(function (colour) {
+          return {
+            itemId: item.id, colourId: colour.id, name: item.name, colourName: colour.name, image: colour.images[0],
+            keywords: [item.name, colour.name, category && category.name, subcategory && subcategory.name].join(' ').toLowerCase()
+          };
+        });
+      });
+
+      function showDate(value) {
+        currentDate = date.value = value;
+        heading.textContent = saved.has(value) ? 'Edit outfit' : 'Plan an outfit';
+        if (!drafts.has(value)) drafts.set(value, saved.has(value) ? clone(saved.get(value)) : { title: '', notes: '', pieces: [] });
+        draft = drafts.get(value);
+        title.value = draft.title;
+        notes.value = draft.notes;
+        save.disabled = false;
+        message.textContent = '';
+        closePicker();
+        drawBoard();
+      }
+
+      function closePicker() {
+        picker.hidden = true;
+        browse.textContent = 'Search wardrobe';
+        browse.setAttribute('aria-expanded', 'false');
+      }
+
+      function drawBoard() {
+        var total = draft.pieces.length;
+        count.textContent = total + (total === 1 ? ' piece selected' : ' pieces selected');
+        board.classList.toggle('ootd-board-empty', !total);
+        board.replaceChildren(...draft.pieces.map(outfitTile));
+        if (!total) board.appendChild(h('div', { class: 'ootd-guide' }, svgEl(HANGER),
+          h('p', { text: 'Add pieces from your wardrobe to assemble an outfit.' })));
+        selection.replaceChildren(...draft.pieces.map(function (piece) {
+          var name = piece.name + (piece.colourName ? ' · ' + piece.colourName : '');
+          return h('li', null, h('strong', { text: name }),
+            h('button', { class: 'btn sm', type: 'button', text: 'Remove', 'aria-label': 'Remove ' + name, onclick: function () {
+              draft.pieces = draft.pieces.filter(function (entry) { return entry.id !== piece.id; });
+              drawBoard();
+              browse.focus();
+            } }));
+        }));
+        if (!total) selection.appendChild(h('li', { class: 'ootd-empty', text: 'No pieces added yet.' }));
+      }
+
+      function addPiece(piece) {
+        draft.pieces.push({ ...piece, id: crypto.randomUUID() });
+        drawBoard();
+        pickerStatus.textContent = piece.name + ' added. ' + count.textContent + '.';
+      }
+
+      function drawResults() {
+        var terms = search.value.trim().toLowerCase().split(/\s+/);
+        var matches = catalogue.filter(function (piece) {
+          return terms.every(function (term) { return piece.keywords.includes(term); });
+        });
+        results.replaceChildren(...matches.slice(0, 24).map(function (piece) {
+          return h('button', { class: 'ootd-result', type: 'button', onclick: function () {
+            addPiece(piece);
+          } }, photo(piece), h('span', null, h('strong', { text: piece.name }),
+            piece.colourName && h('span', { class: 'ootd-colour', text: piece.colourName })));
+        }));
+        if (!matches.length) results.appendChild(h('p', { text: 'No wardrobe items match.' }));
+        if (matches.length > 24) results.appendChild(h('p', { text: 'Showing the first 24 matches. Refine your search to see other items.' }));
+      }
+
+      function saveOutfit(event) {
+        event.preventDefault();
+        var pieces = draft.pieces.map(function ({ id, itemId, colourId }) {
+          return { id, itemId, colourId };
+        });
+        var controls = form.querySelectorAll('button, input, textarea, select');
+        save.disabled = true;
+        controls.forEach(function (control) { control.disabled = true; });
+        message.textContent = 'Saving…';
+        api('PUT', '/api/outfits/' + currentDate, { title: draft.title, notes: draft.notes, pieces: pieces }).then(function () {
+          toast('Outfit saved.');
+          location.hash = 'ootd';
+        }).catch(function (error) {
+          message.textContent = error.message;
+        }).finally(function () {
+          save.disabled = false;
+          controls.forEach(function (control) { control.disabled = false; });
+        });
+      }
+
+      content.replaceChildren(form);
+      toolbar.appendChild(h('div', { class: 'ootd-toolbar-actions' },
+        h('a', { class: 'btn', href: '#ootd', text: 'Back to outfits' }), save));
+      showDate(currentDate);
+    }
+
+    loadOutfits();
+    return page;
+  }
+
   function loadDiary(year) {
     if (diaryState.loading[year]) return;
     diaryState.loading[year] = true; delete diaryState.errors[year];

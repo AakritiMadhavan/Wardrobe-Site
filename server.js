@@ -12,6 +12,7 @@ const { readWishlistFields } = require('./lib/wishlist');
 const diary = require('./public/diary-utils');
 const { readColours } = require('./lib/colours');
 const { validateWearUpdate, resolveWearColour } = require('./lib/wear');
+const { layoutPieces, readOutfit, outfitPieces } = require('./lib/outfits');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
@@ -235,6 +236,38 @@ app.put('/api/diary/:date', requireAdmin, wrap(async (req, res) => {
   if (status === 'not_written') await pool.query('DELETE FROM diary_entries WHERE entry_date = $1::date', [date]);
   else await pool.query('INSERT INTO diary_entries (entry_date, status) VALUES ($1::date, $2) ON CONFLICT (entry_date) DO UPDATE SET status = EXCLUDED.status, updated_at = now()', [date, status]);
   res.json({ date, status });
+}));
+
+app.get('/api/outfits', requireAdmin, wrap(async (req, res) => {
+  const result = await pool.query("SELECT to_char(worn_on, 'YYYY-MM-DD') AS date, title, notes, pieces FROM outfits ORDER BY worn_on DESC");
+  res.set('Cache-Control', 'no-store');
+  res.json({ today: diary.todayISO(), outfits: result.rows.map(outfit => ({ ...outfit, pieces: layoutPieces(outfit.pieces) })) });
+}));
+
+app.put('/api/outfits/:date', requireAdmin, wrap(async (req, res) => {
+  const { date } = req.params;
+  const outfit = readOutfit(date, req.body, diary.todayISO());
+  if (outfit.error) return res.status(400).json({ error: outfit.error });
+  const ids = [...new Set(outfit.pieces.map(({ itemId }) => itemId))];
+  const [previous, catalogue] = await Promise.all([
+    pool.query('SELECT pieces FROM outfits WHERE worn_on = $1::date', [date]),
+    pool.query(`SELECT i.id, i.name, i.colours,
+      (SELECT id FROM item_images WHERE item_id = i.id ORDER BY position, id LIMIT 1) AS cover
+      FROM items i WHERE i.id = ANY($1::text[])`, [ids])
+  ]);
+  const result = outfitPieces(outfit.pieces, catalogue.rows, previous.rows[0]?.pieces);
+  if (result.error) return res.status(400).json({ error: result.error });
+  await pool.query(`INSERT INTO outfits (worn_on, title, notes, pieces) VALUES ($1::date, $2, $3, $4::jsonb)
+    ON CONFLICT (worn_on) DO UPDATE SET title = EXCLUDED.title, notes = EXCLUDED.notes, pieces = EXCLUDED.pieces`,
+  [date, outfit.title, outfit.notes, JSON.stringify(result.pieces)]);
+  res.json({ date, title: outfit.title, notes: outfit.notes, pieces: result.pieces });
+}));
+
+app.delete('/api/outfits/:date', requireAdmin, wrap(async (req, res) => {
+  const { date } = req.params;
+  if (!diary.validDate(date) || date < '0001-01-01') return res.status(400).json({ error: 'Choose a valid outfit date.' });
+  await pool.query('DELETE FROM outfits WHERE worn_on = $1::date', [date]);
+  res.status(204).end();
 }));
 
 /* Wear calendars are private and scoped to a validated product colour. */

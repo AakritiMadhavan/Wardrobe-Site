@@ -62,6 +62,13 @@ CREATE TABLE IF NOT EXISTS diary_entries (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS outfits (
+  worn_on date PRIMARY KEY,
+  title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 100),
+  notes text NOT NULL DEFAULT '' CHECK (char_length(notes) <= 2000),
+  pieces jsonb NOT NULL
+);
+
 -- Colour options keep their own ordered gallery and shopping link.
 ALTER TABLE items ADD COLUMN IF NOT EXISTS colours jsonb NOT NULL DEFAULT '[]'::jsonb;
 
